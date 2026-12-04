@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -147,6 +149,15 @@ def test_bale_normalize_phone_and_errors() -> None:
     assert "Could not connect" in bale._friendly_error(
         type("ConnectionFailed", (Exception,), {})(), "Check"
     )
+
+
+def test_bale_session_files_are_hardened(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    session = bale.bale_session_dir(config) / "account.session"
+    session.write_text("session", encoding="utf-8")
+    bale.harden_sessions(config)
+    if os.name != "nt":
+        assert stat.S_IMODE(session.stat().st_mode) == 0o600
 
 
 def test_bale_provider_requires_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -4,6 +4,14 @@ All notable changes to VaultSync are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-04
+
+### Fixed
+
+- Hardened Bale session files to owner-only permissions where supported.
+- Clarified archive immutability and temporary plaintext handling in the
+  documentation.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

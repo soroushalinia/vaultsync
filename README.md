@@ -87,7 +87,7 @@ Download the wheel and `SHA256SUMS.txt` from the
 the checksum, then install:
 
 ```bash
-python -m pip install vaultsync-0.1.0-py3-none-any.whl
+python -m pip install vaultsync-0.1.1-py3-none-any.whl
 ```
 
 ### Termux
@@ -155,8 +155,9 @@ repository, its history is adopted rather than replaced.
    with local commits are merged. A merge conflict stops the sync and leaves
    the merge in progress for `vaultsync conflicts`.
 5. **Publish.** Only after a clean local state is reached does VaultSync create
-   a new archive and upload it. Archive uploads are immutable; name collisions
-   receive a numeric suffix instead of overwriting.
+   a new archive and upload it. Existing archives are never overwritten: S3
+   adds a numeric suffix on a name collision, and Git storage rejects a
+   duplicate name.
 6. **Report.** Each provider is reported independently as fetched, merged,
    published, skipped, or failed.
 
@@ -296,8 +297,8 @@ Do not use a Bale account you cannot afford to lose.
 - The shared archive password is prompted with `getpass` and is not logged.
 - Config and session files are written with `0600` file / `0700` directory
   permissions where the platform supports it.
-- Temporary archives are created under private config/temp storage and removed
-  after use.
+- Plaintext bundles are built in private temporary storage and removed after
+  the encrypted archive is created.
 - Diagnostics redact known secrets, tokens, and phone numbers.
 
 ### What is not protected

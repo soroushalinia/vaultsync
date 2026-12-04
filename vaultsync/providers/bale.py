@@ -7,6 +7,7 @@ unofficial protocol changes, Telegram, Git, GitHub and S3 keep working.
 from __future__ import annotations
 
 import getpass
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,21 @@ def _load_balelink() -> Any:
 
 def bale_session_dir(config: Config) -> Path:
     return ensure_private_dir(config.sessions_dir / "bale")
+
+
+def harden_sessions(config: Config) -> None:
+    """Make Bale session files owner-only where the platform supports it."""
+    directory = bale_session_dir(config)
+    try:
+        candidates = list(directory.iterdir())
+    except OSError:  # pragma: no cover - unusual filesystem
+        return
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                os.chmod(candidate, 0o600)
+        except OSError:  # pragma: no cover - Windows and unusual filesystems
+            pass
 
 
 def _client(config: Config, account_name: str) -> Any:
@@ -137,6 +153,7 @@ async def login_account(
             await client.stop()
         except Exception:
             pass
+        harden_sessions(config)
 
     account = existing or {
         "phone": "",
@@ -257,6 +274,7 @@ async def fetch_dialogs(
             await client.stop()
         except Exception:
             pass
+        harden_sessions(config)
 
 
 async def validate_destination(
@@ -286,6 +304,7 @@ async def validate_destination(
             await client.stop()
         except Exception:
             pass
+        harden_sessions(config)
 
 
 class BaleProvider(BaseProvider):
@@ -319,6 +338,7 @@ class BaleProvider(BaseProvider):
             )
         try:
             await client.start()
+            harden_sessions(self.config)
             if not await client.wait_until_connected(timeout=self.config.connect_timeout):
                 raise ProviderError("Timed out connecting to Bale")
         except Exception as exc:
@@ -460,4 +480,5 @@ class BaleProvider(BaseProvider):
             except Exception:
                 pass
             self._client = None
+            harden_sessions(self.config)
             self._target = None
