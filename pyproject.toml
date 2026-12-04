@@ -1,0 +1,96 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vaultsync"
+version = "0.1.0"
+description = "Git-powered, encrypted, multi-provider synchronization for Obsidian and local directories using Telegram, GitHub, S3, and Termux."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "VaultSync contributors" }]
+keywords = [
+  "obsidian",
+  "git",
+  "telegram",
+  "github",
+  "s3",
+  "termux",
+  "synchronization",
+  "encryption",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: System :: Archiving :: Backup",
+  "Topic :: Utilities",
+]
+dependencies = [
+  "rich>=13.7,<15",
+  "telethon>=1.36,<2",
+  "boto3>=1.34,<2",
+  "pyzipper>=0.3.6,<1",
+  "PySocks>=1.7.1,<2",
+]
+
+[project.optional-dependencies]
+bale = ["balelink>=0.1.0,<0.2"]
+dev = [
+  "build>=1.2",
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+  "pyinstaller>=6.8",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+vaultsync = "vaultsync.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/soroushalinia/vaultsync"
+Documentation = "https://github.com/soroushalinia/vaultsync#readme"
+Issues = "https://github.com/soroushalinia/vaultsync/issues"
+Source = "https://github.com/soroushalinia/vaultsync"
+
+[tool.setuptools.packages.find]
+include = ["vaultsync*"]
+
+[tool.setuptools.package-data]
+vaultsync = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["vaultsync", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "RUF"]
+ignore = [
+  "E501",   # line length is handled by the formatter
+  "B008",   # function calls in argument defaults are intentional in argparse
+  "SIM105", # explicit try/except is clearer in cleanup paths
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests intentionally use real files, nested context managers, unicode fixture
+# names, and broad exception checks for negative-path assertions.
+"tests/*" = ["S101", "B011", "B017", "SIM117", "RUF001", "RUF002"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

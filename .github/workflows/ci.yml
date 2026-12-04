@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  lint:
+    name: Ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check vaultsync tests packaging
+      - name: Check formatting
+        run: ruff format --check vaultsync tests packaging
+
+  test:
+    name: Test ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Show environment
+        run: |
+          python --version
+          git --version
+      - name: Run tests
+        run: python -m pytest -ra
+
+  termux-compat:
+    name: Termux compatibility (simulated)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run suite with Termux environment markers
+        env:
+          TERMUX_VERSION: "0.118.0"
+          PREFIX: /data/data/com.termux/files/usr
+        run: |
+          python -m pytest -ra
+          python - <<'PY'
+          from vaultsync.util import is_android, is_termux
+          from vaultsync.config import default_config_path
+          assert is_termux() is True
+          assert is_android() is True
+          assert "com.termux" not in str(default_config_path())
+          print("Termux markers detected; configuration stays in the private home directory.")
+          PY
+      - name: Honest limitation notice
+        run: |
+          echo "This job simulates Termux environment markers on Linux."
+          echo "It does not prove behavior on a real Android device, Android shared"
+          echo "storage, or a device-specific Python build. Live provider tests are"
+          echo "never run in CI."
+
+  build:
+    name: Build distributions
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install build tooling
+        run: python -m pip install build twine
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Validate metadata
+        run: python -m twine check dist/*
+      - name: Install wheel in a clean environment
+        run: |
+          python -m venv /tmp/vaultsync-smoke
+          /tmp/vaultsync-smoke/bin/python -m pip install dist/*.whl
+          /tmp/vaultsync-smoke/bin/vaultsync --version
+          /tmp/vaultsync-smoke/bin/vaultsync --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error

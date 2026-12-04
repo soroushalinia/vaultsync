@@ -1,0 +1,125 @@
+{
+  "_comments": {
+    "usage": "Copy this file to your private config location, or let 'vaultsync init' create one. Never commit a real config.json.",
+    "paths": "Linux/macOS: ~/.config/vaultsync/config.json · Windows: %APPDATA%\\VaultSync\\config.json · Termux: ~/.config/vaultsync/config.json",
+    "security": "Every source starts disabled. Enable only after authenticating and reviewing the destination. Secrets in this file are plaintext; permissions are restricted to your user."
+  },
+  "vault": "/path/to/your/vault",
+  "git_dir": "",
+  "repository_id": "",
+  "device_id": "desktop",
+  "branch": "main",
+  "auto_commit": true,
+  "author": {
+    "name": "",
+    "email": ""
+  },
+  "encryption": {
+    "enabled": true,
+    "format": "zip-aes256",
+    "remember_password": false,
+    "password": ""
+  },
+  "telegram": {
+    "active_account": "",
+    "api_profiles": {
+      "personal": {
+        "api_id": 0,
+        "api_hash": "",
+        "label": "Personal API"
+      }
+    },
+    "accounts": {}
+  },
+  "bale": {
+    "active_account": "",
+    "accounts": {}
+  },
+  "github": {
+    "active_account": "",
+    "hostname": "github.com",
+    "protocol": "https"
+  },
+  "sources": [
+    {
+      "name": "telegram-saved",
+      "type": "telegram",
+      "enabled": false,
+      "account": "personal",
+      "destination": "me"
+    },
+    {
+      "name": "telegram-private-channel",
+      "type": "telegram",
+      "enabled": false,
+      "account": "personal",
+      "destination": ""
+    },
+    {
+      "name": "github",
+      "type": "github",
+      "enabled": false,
+      "account": "",
+      "repository": "",
+      "hostname": "github.com",
+      "protocol": "https",
+      "mode": "encrypted",
+      "allow_plaintext": false
+    },
+    {
+      "name": "git-ssh",
+      "type": "git",
+      "enabled": false,
+      "remote": "",
+      "ssh_key": "~/.ssh/id_ed25519",
+      "mode": "native",
+      "allow_plaintext": false
+    },
+    {
+      "name": "s3",
+      "type": "s3",
+      "enabled": false,
+      "endpoint_url": "",
+      "bucket": "",
+      "region": "us-east-1",
+      "prefix": "vaultsync/",
+      "access_key_id": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "profile": "",
+      "addressing_style": "path",
+      "verify_ssl": true,
+      "ca_bundle": ""
+    },
+    {
+      "name": "bale",
+      "type": "bale",
+      "enabled": false,
+      "account": "personal",
+      "destination": ""
+    }
+  ],
+  "exclude": [
+    ".obsidian/workspace.json",
+    ".obsidian/workspace-mobile.json",
+    ".obsidian/cache/",
+    ".trash/",
+    "vaultsync-*.zip",
+    "*.session",
+    "*.bale",
+    "*.bundle"
+  ],
+  "network": {
+    "connect_timeout": 15,
+    "retries": 3,
+    "proxy": null
+  },
+  "proxy": {
+    "enabled": false,
+    "type": "socks5",
+    "host": "127.0.0.1",
+    "port": 1080,
+    "username": "",
+    "password": ""
+  }
+}
