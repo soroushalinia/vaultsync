@@ -445,6 +445,35 @@ class Git:
             return []
         return [item for item in (result.stdout or "").split("\0") if item]
 
+    def candidate_commits(self, limit: int = 200) -> list[str]:
+        """Recent commit ids from all refs and the reflog, newest first."""
+        commits: list[str] = []
+        seen: set[str] = set()
+        commands = (
+            ("rev-list", "--all", f"--max-count={int(limit)}", "--date-order"),
+            ("reflog", "--all", f"--max-count={int(limit)}", "--format=%H"),
+        )
+        for command in commands:
+            result = self.run(*command)
+            if result.returncode != 0:
+                continue
+            for line in (result.stdout or "").splitlines():
+                sha = line.strip()
+                if sha and sha not in seen:
+                    seen.add(sha)
+                    commits.append(sha)
+        return commits
+
+    def checkout_files(self, rev: str, paths: list[str]) -> None:
+        """Write paths from ``rev`` into the working tree and index.
+
+        This never rewrites history and never removes a file that is not in
+        ``rev``.  Paths are batched to stay under command-line limits.
+        """
+        for start in range(0, len(paths), 200):
+            chunk = paths[start : start + 200]
+            self.run("checkout", rev, "--", *chunk, check=True)
+
     def conflicts(self) -> list[str]:
         result = self.run("diff", "--name-only", "--diff-filter=U", "-z")
         if result.returncode != 0:

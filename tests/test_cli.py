@@ -102,6 +102,32 @@ def test_restore_command(
     assert "Restored" in capsys.readouterr().out
 
 
+def test_recover_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = make_config(tmp_path, "desktop")
+    names = ("a.md", "b.md", "c.md", "d.md")
+    for name in names:
+        write_file(config, name, name)
+    git = Git(config.vault)
+    git.commit_all("full vault")
+    for name in names:
+        (config.vault / name).unlink()
+    git.commit_all("lost vault")
+
+    assert main(["--config", str(config.path), "recover", "--dry-run"]) == 0
+    assert "missing" in capsys.readouterr().out
+    assert not any((config.vault / name).exists() for name in names)
+
+    assert main(["--config", str(config.path), "recover", "-y"]) == 0
+    assert "Restored 4 file(s)" in capsys.readouterr().out
+    for name in names:
+        assert (config.vault / name).read_text() == name
+
+    assert main(["--config", str(config.path), "recover", "-y"]) == 0
+    assert "No missing files" in capsys.readouterr().out
+
+
 def test_sources_and_accounts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     config = make_config(tmp_path, "desktop")
     assert main(["--config", str(config.path), "sources"]) == 0

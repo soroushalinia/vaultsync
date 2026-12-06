@@ -87,7 +87,7 @@ Download the wheel and `SHA256SUMS.txt` from the
 the checksum, then install:
 
 ```bash
-python -m pip install vaultsync-0.1.3-py3-none-any.whl
+python -m pip install vaultsync-0.1.4-py3-none-any.whl
 ```
 
 ### Termux
@@ -334,6 +334,7 @@ status      Show repository and source status (--json)
 log         Show Git history (-n N)
 diff        Show a Git diff (--staged, REV)
 restore     Restore a file from Git (--rev REV)
+recover     Restore missing vault files from local history (--dry-run, -y, --sync)
 commit      Commit local changes (-m MESSAGE, --allow-mass-deletion)
 conflicts   Resolve or abort an in-progress merge (--abort)
 login       Authenticate a provider (telegram|github|bale)
@@ -465,6 +466,20 @@ genuinely intentional, override it explicitly:
 vaultsync sync --all --allow-mass-deletion
 vaultsync commit -m "remove archived notes" --allow-mass-deletion
 ```
+
+If a device already lost files (for example before upgrading, or after an
+explicit override), the notes are usually still in its local Git history. Put
+them back with one command:
+
+```bash
+vaultsync recover --dry-run   # show what is missing and where it comes from
+vaultsync recover -y          # restore and commit
+vaultsync recover -y --sync   # restore, commit, and publish immediately
+```
+
+`recover` never rewrites history and never deletes a file: it restores the
+missing paths from the most complete recent commit and creates a normal commit
+on top of the current branch.
 
 If a merge conflicts, the sync stops, reports the affected paths, and leaves
 the merge in progress:

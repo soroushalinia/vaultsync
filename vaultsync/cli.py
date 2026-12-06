@@ -26,6 +26,7 @@ from .git import (
     GitStatus,
 )
 from .providers import ProviderError, ProviderUnavailable, create_provider
+from .recovery import apply_recovery, plan_recovery
 from .safety import mass_deletion_message
 from .sync import SyncEngine, SyncReport, doctor_git_checks, render_report
 from .util import is_android, is_termux, mask_phone, slugify, utcnow_iso
@@ -74,6 +75,16 @@ def build_parser() -> argparse.ArgumentParser:
     restore = sub.add_parser("restore", help="Restore a file from Git")
     restore.add_argument("path", nargs="?", default="", help="File to restore")
     restore.add_argument("--rev", default="HEAD", help="Revision (default: HEAD)")
+
+    recover = sub.add_parser("recover", help="Restore vault files missing from the working tree")
+    recover.add_argument(
+        "--rev", default="", help="Use this commit instead of searching local history"
+    )
+    recover.add_argument("--dry-run", action="store_true", help="Only show what would be restored")
+    recover.add_argument("-y", "--yes", action="store_true", help="Do not ask for confirmation")
+    recover.add_argument(
+        "--sync", action="store_true", help="Synchronize after committing the recovered files"
+    )
 
     commit = sub.add_parser("commit", help="Commit local changes")
     commit.add_argument("-m", "--message", default="", help="Commit message")
@@ -591,6 +602,71 @@ class App:
             return 0
         git.restore(path, rev)
         self.console.print(f"[green]Restored[/green] {escape(path)}")
+        return 0
+
+    def recover(
+        self, rev: str = "", *, dry_run: bool = False, yes: bool = False, sync: bool = False
+    ) -> int:
+        """Restore files that are present in local history but gone from the vault."""
+        git = self.require_repo()
+        status = git.status()
+        if status.merge_in_progress or status.conflicts:
+            self.console.print(
+                "[red]A merge is in progress. Resolve or abort it with "
+                "'vaultsync conflicts' before recovering files.[/red]"
+            )
+            return 1
+
+        plan = plan_recovery(git, rev=rev)
+        if not plan.needed:
+            self.console.print(
+                "[green]No missing files found.[/green] The working tree already "
+                "contains every file from the most complete local commit."
+            )
+            if sync and not dry_run:
+                return self.sync(None, automatic=True).exit_code
+            return 0
+
+        self.console.print(
+            f"Recovery source: [cyan]{escape(plan.short)}[/cyan] {escape(plan.subject)}"
+        )
+        self.console.print(
+            f"History has [bold]{len(plan.files)}[/bold] file(s); "
+            f"[yellow]{len(plan.missing)}[/yellow] are missing from the vault."
+        )
+        if dry_run:
+            for path in plan.missing[:20]:
+                self.console.print(f"  · {escape(path)}")
+            if len(plan.missing) > 20:
+                self.console.print(f"  … and {len(plan.missing) - 20} more")
+            self.console.print("[cyan]Dry run:[/cyan] nothing was restored or committed.")
+            return 0
+
+        if (
+            not yes
+            and ui.is_interactive()
+            and not ui.confirm(
+                f"Restore {len(plan.missing)} file(s) and commit them?",
+                default=True,
+                console=self.console,
+            )
+        ):
+            return 0
+
+        commit = apply_recovery(git, plan)
+        if not commit:
+            self.console.print("[yellow]Nothing could be restored.[/yellow]")
+            return 1
+        self.console.print(
+            f"[green]Restored {len(plan.missing)} file(s)[/green] and committed "
+            f"[cyan]{commit[:7]}[/cyan]."
+        )
+
+        if sync:
+            return self.sync(None, automatic=True).exit_code
+        self.console.print(
+            "Next: run [bold]vaultsync sync --all[/bold] to publish the recovery commit."
+        )
         return 0
 
     # ------------------------------------------------------------------ conflicts
@@ -2397,6 +2473,13 @@ def main(argv: list[str] | None = None) -> int:
             return app.show_diff(args.rev, staged=args.staged)
         if command == "restore":
             return app.restore_interactive(args.path, args.rev)
+        if command == "recover":
+            return app.recover(
+                args.rev,
+                dry_run=args.dry_run,
+                yes=args.yes,
+                sync=args.sync,
+            )
         if command == "commit":
             return app.commit_interactive(
                 args.message, allow_mass_deletion=args.allow_mass_deletion

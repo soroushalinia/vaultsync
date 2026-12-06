@@ -4,6 +4,17 @@ All notable changes to VaultSync are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.4] - 2026-12-06
+
+### Added
+
+- `vaultsync recover` restores files that are present in the local Git history
+  but missing from the working tree. It picks the most complete recent commit,
+  restores only the missing files, and records the result as a new commit on
+  top of the current branch. It never rewrites history or touches the remote.
+  `--dry-run` previews the files, `-y` skips the prompt, and `--sync` publishes
+  the recovery commit immediately.
+
 ## [0.1.3] - 2026-12-06
 
 ### Changed
