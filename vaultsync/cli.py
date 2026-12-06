@@ -26,6 +26,7 @@ from .git import (
     GitStatus,
 )
 from .providers import ProviderError, ProviderUnavailable, create_provider
+from .safety import mass_deletion_message
 from .sync import SyncEngine, SyncReport, doctor_git_checks, render_report
 from .util import is_android, is_termux, mask_phone, slugify, utcnow_iso
 
@@ -54,6 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
     sync.add_argument("--source", action="append", default=[], help="Source name (repeatable)")
     sync.add_argument("--all", action="store_true", help="Use all enabled sources")
     sync.add_argument("--dry-run", action="store_true", help="Do not modify or publish anything")
+    sync.add_argument(
+        "--allow-mass-deletion",
+        action="store_true",
+        help="Allow committing or merging a large file deletion (safety override)",
+    )
 
     status = sub.add_parser("status", help="Show repository and source status")
     status.add_argument("--json", action="store_true", help="Machine-readable output")
@@ -71,6 +77,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     commit = sub.add_parser("commit", help="Commit local changes")
     commit.add_argument("-m", "--message", default="", help="Commit message")
+    commit.add_argument(
+        "--allow-mass-deletion",
+        action="store_true",
+        help="Allow committing a large file deletion (safety override)",
+    )
 
     conflicts = sub.add_parser("conflicts", help="Resolve an in-progress merge")
     conflicts.add_argument("--abort", action="store_true", help="Abort the merge")
@@ -346,6 +357,7 @@ class App:
         *,
         automatic: bool = False,
         dry_run: bool = False,
+        allow_mass_deletion: bool = False,
     ) -> SyncReport:
         self.require_repo()
         if not self.config.repository_id:
@@ -368,7 +380,12 @@ class App:
 
         self.ensure_native_authorization(selected)
         self.console.print("[cyan]Synchronizing" + (" (dry run)" if dry_run else "") + "…[/cyan]")
-        engine = SyncEngine(self.config, console=self.console, dry_run=dry_run)
+        engine = SyncEngine(
+            self.config,
+            console=self.console,
+            dry_run=dry_run,
+            allow_mass_deletion=allow_mass_deletion,
+        )
         report = asyncio.run(
             engine.run([str(source.get("name")) for source in selected], automatic=automatic)
         )
@@ -523,12 +540,22 @@ class App:
         self.console.print(Text(output))
         return 0
 
-    def commit_interactive(self, message: str = "") -> int:
+    def commit_interactive(self, message: str = "", *, allow_mass_deletion: bool = False) -> int:
         git = self.require_repo()
         status = git.status()
         if not status.changes:
             self.console.print("[dim]Nothing to commit.[/dim]")
             return 0
+        block = mass_deletion_message(
+            self.config,
+            git.tracked_in_head(),
+            len(status.deleted),
+            action="commit",
+            allow=allow_mass_deletion,
+        )
+        if block:
+            self.console.print(f"[red]{escape(block)}[/red]")
+            return 1
         if not message:
             message = ui.ask(
                 "Commit message",
@@ -2355,7 +2382,12 @@ def main(argv: list[str] | None = None) -> int:
             if args.source and args.all:
                 app.console.print("[red]Use either --source or --all, not both.[/red]")
                 return 2
-            report = app.sync(args.source or None, automatic=True, dry_run=args.dry_run)
+            report = app.sync(
+                args.source or None,
+                automatic=True,
+                dry_run=args.dry_run,
+                allow_mass_deletion=args.allow_mass_deletion,
+            )
             return report.exit_code
         if command == "status":
             return app.show_status(as_json=args.json)
@@ -2366,7 +2398,9 @@ def main(argv: list[str] | None = None) -> int:
         if command == "restore":
             return app.restore_interactive(args.path, args.rev)
         if command == "commit":
-            return app.commit_interactive(args.message)
+            return app.commit_interactive(
+                args.message, allow_mass_deletion=args.allow_mass_deletion
+            )
         if command == "conflicts":
             return app.conflicts_interactive(abort=args.abort)
         if command == "login":

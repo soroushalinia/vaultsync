@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vaultsync"
-version = "0.1.1"
+version = "0.1.2"
 description = "Git-powered, encrypted, multi-provider synchronization for Obsidian and local directories using Telegram, GitHub, S3, and Termux."
 readme = "README.md"
 license = "MIT"

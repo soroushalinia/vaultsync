@@ -10,6 +10,11 @@
   "device_id": "desktop",
   "branch": "main",
   "auto_commit": true,
+  "safety": {
+    "mass_deletion_guard": true,
+    "max_deleted_percent": 25,
+    "min_deleted_files": 3
+  },
   "author": {
     "name": "",
     "email": ""

@@ -87,7 +87,7 @@ Download the wheel and `SHA256SUMS.txt` from the
 the checksum, then install:
 
 ```bash
-python -m pip install vaultsync-0.1.1-py3-none-any.whl
+python -m pip install vaultsync-0.1.2-py3-none-any.whl
 ```
 
 ### Termux
@@ -329,12 +329,12 @@ vulnerability reporting.
 vaultsync [--config PATH] [--no-color] COMMAND
 
 init        Initialize a vault and configuration
-sync        Synchronize now (--source NAME, --all, --dry-run)
+sync        Synchronize now (--source NAME, --all, --dry-run, --allow-mass-deletion)
 status      Show repository and source status (--json)
 log         Show Git history (-n N)
 diff        Show a Git diff (--staged, REV)
 restore     Restore a file from Git (--rev REV)
-commit      Commit local changes (-m MESSAGE)
+commit      Commit local changes (-m MESSAGE, --allow-mass-deletion)
 conflicts   Resolve or abort an in-progress merge (--abort)
 login       Authenticate a provider (telegram|github|bale)
 accounts    List configured accounts
@@ -436,9 +436,32 @@ VaultSync will not:
 - reset or discard local commits automatically;
 - overwrite a divergent history;
 - publish after an unresolved merge conflict;
+- auto-commit or merge a mass deletion (for example when a vault path is wrong or
+  a phone's storage is unmounted);
 - upload plaintext Git history without explicit authorization;
 - store Telegram login codes or 2FA passwords;
 - delete a remote archive.
+
+The mass-deletion guard blocks a run when at least 3 tracked files and at least
+25% of the tracked tree are missing (commit) or would be deleted by an incoming
+history (merge). It is controlled by the `safety` block in the config:
+
+```json
+"safety": {
+  "mass_deletion_guard": true,
+  "max_deleted_percent": 25,
+  "min_deleted_files": 3
+}
+```
+
+When the guard triggers, nothing is committed, merged, or uploaded. Restore the
+files or the correct vault path and synchronize again. If the deletion is
+genuinely intentional, override it explicitly:
+
+```bash
+vaultsync sync --all --allow-mass-deletion
+vaultsync commit -m "remove archived notes" --allow-mass-deletion
+```
 
 If a merge conflicts, the sync stops, reports the affected paths, and leaves
 the merge in progress:

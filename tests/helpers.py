@@ -185,6 +185,7 @@ async def run_sync(
     store: dict[str, bytes] | None = None,
     *,
     dry_run: bool = False,
+    allow_mass_deletion: bool = False,
     provider: BaseProvider | None = None,
     use_memory: bool = True,
 ) -> Any:
@@ -200,6 +201,7 @@ async def run_sync(
     engine = SyncEngine(
         config,
         dry_run=dry_run,
+        allow_mass_deletion=allow_mass_deletion,
         password_provider=lambda: PASSWORD,
         provider_factory=factory,
     )

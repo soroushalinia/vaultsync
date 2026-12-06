@@ -4,6 +4,19 @@ All notable changes to VaultSync are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-06
+
+### Fixed
+
+- Added a mass-deletion safety guard. VaultSync now refuses to auto-commit a
+  working tree that has lost a large fraction of its tracked files (for example
+  when a phone's shared storage is unmounted or the vault path is wrong), and
+  refuses to merge an incoming history that mass-deletes local files. Nothing is
+  committed, merged, or uploaded when the guard triggers. The default limit is
+  25% of tracked files with at least 3 files deleted; it is configurable under
+  `safety` and can be overridden per run with `--allow-mass-deletion`.
+- `vaultsync commit` uses the same mass-deletion guard.
+
 ## [0.1.1] - 2026-12-04
 
 ### Fixed

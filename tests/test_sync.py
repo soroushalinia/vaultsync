@@ -270,3 +270,111 @@ async def test_encrypted_git_storage_roundtrip(tmp_path: Path, bare_remote: Path
     report = await run_sync(desktop, {}, use_memory=False)
     assert report.status == "success", report.message
     assert (desktop.vault / "phone.md").read_text() == "phone"
+
+
+async def test_mass_deletion_blocks_auto_commit(tmp_path: Path) -> None:
+    store: dict[str, bytes] = {}
+    desktop = make_config(tmp_path, "desktop")
+    names = ("a.md", "b.md", "c.md", "d.md")
+    for name in names:
+        write_file(desktop, name, name)
+    report = await run_sync(desktop, store)
+    assert report.status == "success", report.message
+    uploads_before = len(store)
+    head_before = Git(desktop.vault).head()
+
+    # Simulate an unmounted phone or a wrong vault path: every tracked file
+    # disappears at once.
+    for name in names:
+        (desktop.vault / name).unlink()
+
+    report = await run_sync(desktop, store)
+    assert report.status == "failed"
+    assert "Refusing to commit" in report.message
+    assert "4 of 4" in report.message
+    assert len(store) == uploads_before
+    assert Git(desktop.vault).head() == head_before
+
+    # An explicit override still allows an intentional mass deletion.
+    report = await run_sync(desktop, store, allow_mass_deletion=True)
+    assert report.status == "success", report.message
+    assert len(store) > uploads_before
+
+
+async def test_mass_deletion_merge_is_blocked(tmp_path: Path) -> None:
+    store: dict[str, bytes] = {}
+    desktop = make_config(tmp_path, "desktop")
+    phone = make_config(tmp_path, "phone")
+    names = ("a.md", "b.md", "c.md", "d.md")
+    for name in names:
+        write_file(desktop, name, name)
+    assert (await run_sync(desktop, store)).status == "success"
+    assert (await run_sync(phone, store)).status == "success"
+
+    # The phone loses its vault and publishes the deletion with the explicit
+    # override, which is exactly the situation that must not silently reach
+    # another device.
+    for name in names:
+        (phone.vault / name).unlink()
+    report = await run_sync(phone, store, allow_mass_deletion=True)
+    assert report.status == "success", report.message
+
+    uploads_before = len(store)
+    head_before = Git(desktop.vault).head()
+    report = await run_sync(desktop, store)
+    assert report.status == "failed"
+    assert "Refusing to merge" in report.message
+    for name in names:
+        assert (desktop.vault / name).exists()
+    assert Git(desktop.vault).head() == head_before
+    assert len(store) == uploads_before
+
+
+async def test_mass_deletion_blocks_with_separate_git_dir(tmp_path: Path) -> None:
+    from vaultsync.config import Config
+
+    store: dict[str, bytes] = {}
+    vault = tmp_path / "android" / "vault"
+    git_dir = tmp_path / "android" / "metadata"
+    vault.mkdir(parents=True)
+    git = Git(vault, git_dir)
+    git.init("main")
+    git.ensure_local_identity("Test User", "test@example.com")
+    config = Config(tmp_path / "android" / "config.json")
+    config.data.update(
+        {
+            "vault": str(vault),
+            "git_dir": str(git_dir),
+            "device_id": "android",
+            "branch": "main",
+            "repository_id": "11111111-2222-3333-4444-555555555555",
+            "auto_commit": True,
+        }
+    )
+    config.set("encryption.enabled", True)
+    config.set("encryption.remember_password", True)
+    config.set("encryption.password", "correct horse battery staple")
+    config.data["sources"] = [
+        {
+            "name": "memory",
+            "type": "s3",
+            "enabled": True,
+            "bucket": "test-bucket",
+            "prefix": "vaultsync/",
+        }
+    ]
+    config.save()
+
+    names = ("a.md", "b.md", "c.md", "d.md")
+    for name in names:
+        write_file(config, name, name)
+    assert (await run_sync(config, store)).status == "success"
+    head_before = Git(vault, git_dir).head()
+
+    for name in names:
+        (vault / name).unlink()
+    report = await run_sync(config, store)
+    assert report.status == "failed"
+    assert "Refusing to commit" in report.message
+    assert Git(vault, git_dir).head() == head_before
+    assert not (vault / ".git").exists()

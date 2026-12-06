@@ -22,7 +22,15 @@ from .archive import (
     secure_tempdir,
 )
 from .config import Config, ConfigError
-from .git import Git, GitError, GitNotFound, git_available, git_version, installation_instructions
+from .git import (
+    Git,
+    GitError,
+    GitNotFound,
+    GitStatus,
+    git_available,
+    git_version,
+    installation_instructions,
+)
 from .providers import (
     BaseProvider,
     ProviderError,
@@ -32,6 +40,7 @@ from .providers import (
     latest_per_device,
     merge_ref_for,
 )
+from .safety import mass_deletion_message
 from .util import redact, utcnow_iso
 
 
@@ -186,12 +195,14 @@ class SyncEngine:
         *,
         console: Any = None,
         dry_run: bool = False,
+        allow_mass_deletion: bool = False,
         password_provider: Callable[[], str] | None = None,
         provider_factory: Callable[[dict[str, Any], Config, Any], BaseProvider] = create_provider,
     ):
         self.config = config
         self.console = console
         self.dry_run = dry_run
+        self.allow_mass_deletion = allow_mass_deletion
         self._password: str | None = None
         self._password_provider = password_provider
         self._provider_factory = provider_factory
@@ -315,6 +326,39 @@ class SyncEngine:
 
     # ------------------------------------------------------------------ run
 
+    def _commit_mass_deletion_block(self, status: GitStatus) -> str:
+        """Refuse to commit when the working tree has lost most tracked files."""
+        if self.allow_mass_deletion:
+            return ""
+        return mass_deletion_message(
+            self.config,
+            self.git.tracked_in_head(),
+            len(status.deleted),
+            action="commit",
+            allow=False,
+        )
+
+    def _merge_mass_deletion_block(self, incoming: Incoming) -> str:
+        """Refuse to merge an incoming branch that deletes most local files."""
+        if self.allow_mass_deletion:
+            return ""
+        base = self.git.merge_base("HEAD", incoming.ref)
+        if not base:
+            # Unrelated histories are adopted explicitly and have no local
+            # files to protect.
+            return ""
+        local_files = set(self.git.tree_files("HEAD"))
+        if not local_files:
+            return ""
+        deleted = set(self.git.deleted_between(base, incoming.ref)) & local_files
+        return mass_deletion_message(
+            self.config,
+            len(local_files),
+            len(deleted),
+            action="merge",
+            allow=False,
+        )
+
     async def run(
         self,
         source_names: list[str] | None = None,
@@ -413,7 +457,10 @@ class SyncEngine:
         report.local_changes = status.changes
 
         if status.dirty:
+            block = self._commit_mass_deletion_block(status)
             if self.dry_run:
+                if block:
+                    self._warn(block)
                 self._say(
                     f"[cyan]Dry run:[/cyan] {status.changes} local change(s) would be committed."
                 )
@@ -424,6 +471,12 @@ class SyncEngine:
                     "Commit them with 'vaultsync commit' before synchronizing."
                 )
                 report.errors.append(report.message)
+                return report
+            elif block:
+                report.status = "failed"
+                report.message = block
+                report.errors.append(block)
+                self._fail(block)
                 return report
             else:
                 message = f"vaultsync: auto-commit {utcnow_iso()}"
@@ -742,6 +795,13 @@ class SyncEngine:
             if self.git.is_ancestor(incoming.commit, "HEAD"):
                 report.merges.append(f"{incoming.label}: already up to date")
                 continue
+            block = self._merge_mass_deletion_block(incoming)
+            if block:
+                report.status = "failed"
+                report.message = block
+                report.errors.append(block)
+                self._fail(block)
+                return
             result = self.git.merge(
                 incoming.ref,
                 f"vaultsync: merge {incoming.source_name} / {incoming.device_id}",

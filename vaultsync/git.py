@@ -428,6 +428,23 @@ class Git:
                     status.modified.append(path)
         return status
 
+    def tree_files(self, rev: str = "HEAD") -> list[str]:
+        """Paths tracked in ``rev`` (empty when the revision does not exist)."""
+        result = self.run("ls-tree", "-r", "--name-only", "-z", rev)
+        if result.returncode != 0:
+            return []
+        return [item for item in (result.stdout or "").split("\0") if item]
+
+    def tracked_in_head(self) -> int:
+        return len(self.tree_files("HEAD")) if self.has_commits() else 0
+
+    def deleted_between(self, old: str, new: str) -> list[str]:
+        """Paths deleted by ``new`` relative to ``old`` (renames excluded)."""
+        result = self.run("diff", "--name-only", "--diff-filter=D", "-z", old, new)
+        if result.returncode != 0:
+            return []
+        return [item for item in (result.stdout or "").split("\0") if item]
+
     def conflicts(self) -> list[str]:
         result = self.run("diff", "--name-only", "--diff-filter=U", "-z")
         if result.returncode != 0:

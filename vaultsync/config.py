@@ -128,6 +128,11 @@ def default_config() -> dict[str, Any]:
         "device_id": detect_device_id(),
         "branch": "main",
         "auto_commit": True,
+        "safety": {
+            "mass_deletion_guard": True,
+            "max_deleted_percent": 25,
+            "min_deleted_files": 3,
+        },
         "author": {"name": "", "email": ""},
         "encryption": {
             "enabled": True,
