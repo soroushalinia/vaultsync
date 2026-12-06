@@ -322,12 +322,14 @@ async def test_mass_deletion_merge_is_blocked(tmp_path: Path) -> None:
     uploads_before = len(store)
     head_before = Git(desktop.vault).head()
     report = await run_sync(desktop, store)
-    assert report.status == "failed"
-    assert "Refusing to merge" in report.message
+    assert report.status in {"success", "partial"}
+    assert any("Refusing to merge" in warning for warning in report.warnings)
     for name in names:
         assert (desktop.vault / name).exists()
     assert Git(desktop.vault).head() == head_before
-    assert len(store) == uploads_before
+    # The dangerous merge is skipped, but the safe local history is published
+    # so the other device can recover from it.
+    assert len(store) > uploads_before
 
 
 async def test_mass_deletion_blocks_with_separate_git_dir(tmp_path: Path) -> None:

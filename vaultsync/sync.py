@@ -797,11 +797,13 @@ class SyncEngine:
                 continue
             block = self._merge_mass_deletion_block(incoming)
             if block:
-                report.status = "failed"
-                report.message = block
-                report.errors.append(block)
-                self._fail(block)
-                return
+                # Do not merge the destructive history, but keep the local
+                # history intact and still publish it below so the other
+                # device can recover from this device's good state.
+                report.warnings.append(block)
+                report.merges.append(f"{incoming.label}: skipped (mass deletion)")
+                self._warn(block)
+                continue
             result = self.git.merge(
                 incoming.ref,
                 f"vaultsync: merge {incoming.source_name} / {incoming.device_id}",

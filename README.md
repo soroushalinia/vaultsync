@@ -87,7 +87,7 @@ Download the wheel and `SHA256SUMS.txt` from the
 the checksum, then install:
 
 ```bash
-python -m pip install vaultsync-0.1.2-py3-none-any.whl
+python -m pip install vaultsync-0.1.3-py3-none-any.whl
 ```
 
 ### Termux
@@ -454,7 +454,10 @@ history (merge). It is controlled by the `safety` block in the config:
 }
 ```
 
-When the guard triggers, nothing is committed, merged, or uploaded. Restore the
+When the guard triggers on a dirty working tree, nothing is committed or
+uploaded. When an incoming history would mass-delete local files, that history
+is not merged; VaultSync keeps the local files, still publishes the safe local
+history, and reports a warning so the affected device can recover. Restore the
 files or the correct vault path and synchronize again. If the deletion is
 genuinely intentional, override it explicitly:
 

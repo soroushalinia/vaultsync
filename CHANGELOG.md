@@ -4,6 +4,16 @@ All notable changes to VaultSync are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-12-06
+
+### Changed
+
+- When the mass-deletion guard blocks an incoming history, VaultSync now skips
+  that merge, keeps the local files intact, and still publishes the safe local
+  history so the affected device can recover from it. The run reports a warning
+  instead of failing outright. A dirty working tree that mass-deletes files is
+  still refused completely: nothing is committed or uploaded.
+
 ## [0.1.2] - 2026-12-06
 
 ### Fixed
